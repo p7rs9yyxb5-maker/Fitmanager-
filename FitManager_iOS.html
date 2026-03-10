@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover,user-scalable=no"/>
+<meta name="theme-color" content="#0f172a" id="themeColorMeta"/>
+
+<!-- iOS PWA -->
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="FitManager"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="application-name" content="FitManager"/>
+<meta name="description" content="Gestione pazienti per personal trainer"/>
+
+<!-- Manifest inline via data URI -->
+<link rel="manifest" href="data:application/json;charset=utf-8,%7B%22name%22%3A%22FitManager%22%2C%22short_name%22%3A%22FitManager%22%2C%22description%22%3A%22Gestione%20pazienti%20PT%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22orientation%22%3A%22portrait%22%2C%22background_color%22%3A%22%230f172a%22%2C%22theme_color%22%3A%22%230f172a%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fpng%3Bbase64%2CiVBORw0KGgo%3D%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fpng%22%7D%5D%7D"/>
+
+<title>FitManager</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<!-- Service Worker + icona generata via canvas -->
+<script>
+// Genera icona PWA dinamicamente
+(function(){
+  const c=document.createElement('canvas');c.width=180;c.height=180;
+  const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,180,180);
+  g.addColorStop(0,'#1e40af');g.addColorStop(1,'#0f172a');
+  x.fillStyle=g;x.roundRect(0,0,180,180,32);x.fill();
+  x.fillStyle='#3b82f6';x.font='bold 80px system-ui';x.textAlign='center';x.textBaseline='middle';
+  x.fillText('⚕',90,95);
+  const icon=c.toDataURL('image/png');
+  const lnk=document.createElement('link');
+  lnk.rel='apple-touch-icon';lnk.href=icon;
+  document.head.appendChild(lnk);
+  const lnk2=document.createElement('link');
+  lnk2.rel='icon';lnk2.href=icon;
+  document.head.appendChild(lnk2);
+})();
+
+// Service Worker per offline
+if('serviceWorker' in navigator){
+  const swCode=`
+    const CACHE='fitmanager-v1';
+    const URLS=[
+      'https://unpkg.com/react@18/umd/react.production.min.js',
+      'https://unpkg.com/react-dom@18/umd/react-dom.production.min.js',
+      'https://unpkg.com/@babel/standalone/babel.min.js',
+      'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js',
+    ];
+    self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(URLS).catch(()=>{}))));
+    self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{
+      const clone=res.clone();
+      caches.open(CACHE).then(c=>c.put(e.request,clone));
+      return res;
+    }).catch(()=>r))));
+  `;
+  const blob=new Blob([swCode],{type:'application/javascript'});
+  const url=URL.createObjectURL(blob);
+  navigator.serviceWorker.register(url).catch(()=>{});
+}
+</script>
+
+<style>
+:root{
+  --bg:#0f172a;--sidebar:#080d1a;--card:#1e293b;--border:#1e293b;--border2:#334155;
+  --text:#e2e8f0;--muted:#64748b;--dim:#475569;--input-bg:#0f172a;--strong:#ffffff;
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+}
+:root.light{
+  --bg:#f1f5f9;--sidebar:#e2e8f0;--card:#ffffff;--border:#e2e8f0;--border2:#cbd5e1;
+  --text:#1e293b;--muted:#475569;--dim:#64748b;--input-bg:#f8fafc;--strong:#0f172a;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{height:100%;height:-webkit-fill-available}
+body{
+  font-family:'DM Sans',system-ui,sans-serif;color:var(--text);
+  background:var(--bg);transition:background .3s,color .3s;
+  height:100vh;height:-webkit-fill-available;
+  overflow:hidden;
+  padding-top:var(--safe-top);
+  padding-bottom:var(--safe-bottom);
+}
+#root{height:100%;display:flex;flex-direction:column}
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+input,select,textarea,button{font-family:inherit;color:var(--text);-webkit-appearance:none}
+input,select,textarea{background:var(--input-bg);color:var(--text)}
+select{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2364748b' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px!important}
+button{cursor:pointer;-webkit-user-select:none;user-select:none}
+/* Bigger tap targets on mobile */
+@media(max-width:768px){
+  button{min-height:40px}
+  input,select,textarea{min-height:40px;font-size:16px!important} /* 16px prevents iOS zoom */
+}
+/* Prevent overscroll bounce on iOS */
+.scroll-area{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useMemo,useEffect,useRef}=React;
+
+const SK='fitmanager_v3';
+const load=()=>{try{const s=localStorage.getItem(SK);return s?JSON.parse(s):null}catch{return null}};
+const save=(d)=>{try{localStorage.setItem(SK,JSON.stringify(d))}catch{}};
+
+const C={
+  get bg(){return'var(--bg)'},
+  get sidebar(){return'var(--sidebar)'},
+  get card(){return'var(--card)'},
+  get border(){return'var(--border)'},
+  get border2(){return'var(--border2)'},
+  get text(){return'var(--text)'},
+  get muted(){return'var(--muted)'},
+  get dim(){return'var(--dim)'},
+  get strong(){return'var(--strong)'},
+  blue:'#3b82f6',green:'#10b981',yellow:'#f59e0b',red:'#ef4444',purple:'#a78bfa',
+  cyan:'#22d3ee',orange:'#fb923c',pink:'#f472b6',teal:'#2dd4bf',
+};
+
+const bmi=(p,h)=>h>0?+(p/(h/100)**2).toFixed(1):0;
+const bmiCat=(b)=>{
+  if(!b)return{l:'—',c:C.muted};
+  if(b<18.5)return{l:'Sottopeso',c:C.blue};
+  if(b<25)return{l:'Normopeso',c:C.green};
+  if(b<30)return{l:'Sovrappeso',c:C.yellow};
+  if(b<35)return{l:'Obesità I',c:'#f87171'};
+  return{l:'Obesità II+',c:C.red};
+};
+const profilo=(mwt,sts)=>{
+  if(!mwt||!sts)return null;
+  const a=((mwt<300?1:mwt<=450?2:3)+(sts<10?1:sts<=15?2:3))/2;
+  if(a<1.5)return{code:'A',l:'A – Molto bassa',c:C.red,bg:'#fee2e2'};
+  if(a<2.5)return{code:'B',l:'B – Moderata',c:C.yellow,bg:'#fef3c7'};
+  return{code:'C',l:'C – Discreta',c:C.green,bg:'#d1fae5'};
+};
+const rpeC=(r)=>r<=3?C.green:r<=6?C.yellow:r<=8?C.orange:C.red;
+const rpeL=(r)=>r<=3?'Leggero':r<=6?'Moderato':r<=8?'Intenso':'Massimale';
+const fmtDate=()=>new Date().toLocaleDateString('it-IT');
+const nextPid=(ps)=>{
+  const n=ps.map(p=>parseInt(p.id.replace('P',''))).filter(Boolean);
+  return`P${String(Math.max(0,...n)+1).padStart(3,'0')}`;
+};
+const DAYS=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+const MONTHS=['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'];
+
+const INIT_EXERCISES=[
+  {id:'E01',nome:'Squat',cat:'Forza',muscoli:'Quadricipiti, Glutei',desc:'Piegamento sulle ginocchia con bilanciere o corpo libero'},
+  {id:'E02',nome:'Push-up',cat:'Forza',muscoli:'Pettorali, Tricipiti',desc:'Flessioni sulle braccia'},
+  {id:'E03',nome:'Affondi',cat:'Forza',muscoli:'Quadricipiti, Glutei',desc:'Passo avanti con piegamento'},
+  {id:'E04',nome:'Plank',cat:'Core',muscoli:'Core, Addome',desc:'Posizione isometrica in appoggio sugli avambracci'},
+  {id:'E05',nome:'Rematore',cat:'Forza',muscoli:'Dorsali, Bicipiti',desc:'Tirata verso il corpo con manubrio'},
+  {id:'E06',nome:'Dead Bug',cat:'Core',muscoli:'Core',desc:'Stabilizzazione lombare a terra'},
+  {id:'E07',nome:'Box Squat',cat:'Forza',muscoli:'Quadricipiti, Glutei',desc:'Squat su panchetta bassa'},
+  {id:'E08',nome:'Wall Push-up',cat:'Forza',muscoli:'Pettorali, Tricipiti',desc:'Flessioni al muro'},
+  {id:'E09',nome:'Camminata',cat:'Cardio',muscoli:'Full Body',desc:'Camminata a ritmo moderato'},
+  {id:'E10',nome:'Cyclette',cat:'Cardio',muscoli:'Gambe, Cuore',desc:'Ciclismo stazionario'},
+  {id:'E11',nome:'Mountain Climbers',cat:'Cardio',muscoli:'Full Body',desc:'Arrampicata sul posto in posizione plank'},
+  {id:'E12',nome:'Ponte Glutei',cat:'Forza',muscoli:'Glutei, Femorali',desc:'Sollevamento bacino da supino'},
+  {id:'E13',nome:'Hip Hinge',cat:'Forza',muscoli:'Femorali, Glutei, Lombari',desc:'Cerniera dell anca con bilanciere o corpo libero'},
+  {id:'E14',nome:'Romanian Deadlift',cat:'Forza',muscoli:'Femorali, Glutei',desc:'Stacco rumeno con manubri'},
+  {id:'E15',nome:'Lat Machine',cat:'Forza',muscoli:'Dorsali, Bicipiti',desc:'Tirata alla lat machine'},
+];
+
+const INIT_PATIENTS=[
+  {
+    id:'P001',cognome:'Rossi',nome:'Maria',ddn:'15/03/2004',altezza:165,peso:78,vita:88,fianchi:105,pa:'120/80',fc:75,
+    sesso:'F',annoNascita:2004,patologie:'Nessuna',farmaci:'Nessuno',sintomiSforzo:'NO',
+    allergie:'—',attivita:'Sedentaria',obiettivo:'Dimagrimento',preferenze:'No corsa',stressPercepito:'Alto',sonno:'6',
+    dataValutazione:'10/03/2026',
+    test:{mwtDist:280,mwtRpe:8,mwtSintomi:'Fiato corto',stsRip:8,stsNote:'Ginocchia valghe',noteVal:'Molto sedentaria'},
+    programma:{dataInizio:'11/03/2026',sedute:3,minCardio:30,minForza:40,cardio:'Camminata 10-15 min RPE 3-4',forza:'Circuito base 2-3 giri',note:'Progressione graduale'},
+    nutrizione:{kcal:1600,proteine:128,carboidrati:160,grassi:53,note:'Deficit calorico moderato. Colazione proteica, evitare zuccheri semplici.',pianoPasti:'Colazione: yogurt greco + frutta + noci\nSpuntino: frutta\nPranzo: proteine + verdure + carboidrati complessi\nCena: proteine + verdure'},
+    progressi:[{data:'10/03/2026',peso:78,nota:'Primo accesso'}],
+    schede:[],
+    log:[
+      {id:1,data:'11/03/2026',tipo:'Camminata lenta',durata:10,rpe:4,note:'Prima seduta ok'},
+      {id:2,data:'13/03/2026',tipo:'Forza base',durata:25,rpe:5,note:'Fatica nei giri finali'},
+    ],
+    createdAt:'10/03/2026',
+  },
+  {
+    id:'P002',cognome:'Bianchi',nome:'Giulia',ddn:'22/07/2003',altezza:160,peso:85,vita:95,fianchi:112,pa:'135/85',fc:82,
+    sesso:'F',annoNascita:2003,patologie:'Ipertensione lieve',farmaci:'ACE inibitore',sintomiSforzo:'NO',
+    allergie:'—',attivita:'Sedentaria',obiettivo:'Salute + dimagrimento',preferenze:'No pesi pesanti',stressPercepito:'Medio',sonno:'7',
+    dataValutazione:'10/03/2026',
+    test:{mwtDist:320,mwtRpe:7,mwtSintomi:'NO',stsRip:11,stsNote:'Tecnica ok',noteVal:'Monitorare PA'},
+    programma:{dataInizio:'11/03/2026',sedute:4,minCardio:80,minForza:60,cardio:'Camminata 20-25 min RPE 4-5',forza:'Circuito 3 giri',note:'Introdurre varietà'},
+    nutrizione:{kcal:1500,proteine:120,carboidrati:150,grassi:50,note:'Dieta iposodica per ipertensione. Evitare sale in eccesso.',pianoPasti:'Colazione: fiocchi avena + latte scremato\nPranzo: pesce/pollo + verdure + riso\nCena: legumi + verdure'},
+    progressi:[{data:'10/03/2026',peso:85,nota:'Primo accesso'}],
+    schede:[],log:[],createdAt:'10/03/2026',
+  },
+  {
+    id:'P003',cognome:'Verdi',nome:'Sara',ddn:'10/11/2005',altezza:170,peso:72,vita:82,fianchi:98,pa:'115/75',fc:70,
+    sesso:'F',annoNascita:2005,patologie:'Nessuna',farmaci:'Nessuno',sintomiSforzo:'NO',
+    allergie:'—',attivita:'Poco attiva',obiettivo:'Tonificazione',preferenze:'Va bene tutto',stressPercepito:'Basso',sonno:'8',
+    dataValutazione:'10/03/2026',
+    test:{mwtDist:460,mwtRpe:5,mwtSintomi:'NO',stsRip:16,stsNote:'Tecnica buona',noteVal:'Buona base'},
+    programma:{dataInizio:'11/03/2026',sedute:5,minCardio:135,minForza:80,cardio:'Cardio 30min RPE 5-7',forza:'Upper/Lower split',note:'Progressione carico'},
+    nutrizione:{kcal:1900,proteine:152,carboidrati:200,grassi:63,note:'Mantenimento con leggero surplus. Proteine elevate per tonificazione.',pianoPasti:'Colazione: uova + toast integrale\nSpuntino: banana + mandorle\nPranzo: carne/pesce + pasta integrale + verdure\nCena: proteine + insalata'},
+    progressi:[{data:'10/03/2026',peso:72,nota:'Primo accesso'},{data:'17/03/2026',peso:71.5,nota:'Prima settimana'}],
+    schede:[],log:[],createdAt:'10/03/2026',
+  },
+];
+
+const INIT_BOOKINGS=[
+  {id:'B001',patientId:'P001',data:'2026-03-11',ora:'09:00',durata:60,tipo:'PT',note:'',stato:'Confermato'},
+  {id:'B002',patientId:'P002',data:'2026-03-11',ora:'10:00',durata:60,tipo:'PT',note:'',stato:'Confermato'},
+  {id:'B003',patientId:'P003',data:'2026-03-12',ora:'11:00',durata:60,tipo:'PT',note:'',stato:'Confermato'},
+];
+
+const isMobile=()=>window.innerWidth<=768;
+
+const S={
+  app:{display:'flex',flexDirection:'column',height:'100%',background:C.bg,overflow:'hidden'},
+  // Desktop sidebar
+  sb:{width:220,background:C.sidebar,borderRight:`1px solid ${C.border}`,display:'flex',flexDirection:'column',flexShrink:0},
+  sbh:{padding:'20px 16px 12px',borderBottom:`1px solid ${C.border}`},
+  logo:{fontSize:16,fontWeight:800,color:C.strong,letterSpacing:-0.5},
+  logosub:{fontSize:10,color:C.muted,marginTop:2,letterSpacing:1,textTransform:'uppercase'},
+  nav:{padding:'8px 10px',flex:1,overflowY:'auto'},
+  navlbl:{fontSize:10,color:'#1e3a5f',letterSpacing:1.5,textTransform:'uppercase',padding:'10px 6px 4px',fontWeight:700},
+  navi:(a)=>({display:'flex',alignItems:'center',gap:10,padding:'8px 10px',borderRadius:7,cursor:'pointer',fontSize:13,fontWeight:500,background:a?'#1e293b':'transparent',color:a?C.blue:C.dim,border:'none',width:'100%',textAlign:'left',transition:'all .15s'}),
+  main:{flex:1,display:'flex',flexDirection:'column',overflow:'hidden'},
+  topbar:{height:52,background:C.sidebar,borderBottom:`1px solid ${C.border}`,display:'flex',alignItems:'center',padding:'0 16px',gap:10,flexShrink:0},
+  content:{flex:1,overflowY:'auto',overflowX:'hidden',padding:16,WebkitOverflowScrolling:'touch'},
+  btn:(v='primary',sm=false)=>({padding:sm?'6px 12px':'9px 16px',borderRadius:9,border:'none',cursor:'pointer',fontSize:sm?12:13,fontWeight:600,transition:'all .15s',minHeight:sm?34:40,
+    ...(v==='primary'?{background:C.blue,color:'#fff'}:v==='danger'?{background:'#ef444420',color:C.red,border:`1px solid #ef444440`}:v==='success'?{background:'#10b98120',color:C.green,border:`1px solid #10b98140`}:v==='warning'?{background:'#f59e0b20',color:C.yellow,border:`1px solid #f59e0b40`}:{background:'transparent',color:C.dim,border:`1px solid ${C.border2}`})}),
+  card:{background:C.card,border:`1px solid ${C.border2}`,borderRadius:14,padding:16},
+  label:{fontSize:11,color:C.muted,textTransform:'uppercase',letterSpacing:.8,fontWeight:600,marginBottom:4,display:'block'},
+  inp:{width:'100%',background:'var(--input-bg)',border:`1px solid ${C.border2}`,borderRadius:9,padding:'10px 12px',color:C.text,fontSize:15,outline:'none',boxSizing:'border-box'},
+  sel:{width:'100%',background:'var(--input-bg)',border:`1px solid ${C.border2}`,borderRadius:9,padding:'10px 12px',color:C.text,fontSize:15,outline:'none',boxSizing:'border-box'},
+  ta:{width:'100%',background:'var(--input-bg)',border:`1px solid ${C.border2}`,borderRadius:9,padding:'10px 12px',color:C.text,fontSize:15,outline:'none',boxSizing:'border-box',resize:'vertical',minHeight:80,fontFamily:'inherit'},
+  tag:(c,bg)=>({display:'inline-flex',alignItems:'center',gap:4,padding:'3px 10px',borderRadius:20,fontSize:11,fontWeight:600,background:bg||c+'20',color:c,border:`1px solid ${c}40`}),
+  grid:(n,mob)=>({display:'grid',gridTemplateColumns:`repeat(${mob&&isMobile()?mob:n},1fr)`,gap:12}),
+  st:{fontSize:11,fontWeight:700,color:C.muted,textTransform:'uppercase',letterSpacing:1,marginBottom:10},
+  kpi:(c)=>({background:C.card,border:`1px solid ${c}30`,borderRadius:12,padding:'13px 14px',position:'relative',overflow:'hidden'}),
+  row:{display:'flex',alignItems:'center',gap:10,padding:'10px 12px',background:C.bg,borderRadius:10,marginBottom:6},
+  // Bottom tab bar (mobile)
+  tabbar:{height:60,background:C.sidebar,borderTop:`1px solid ${C.border}`,display:'flex',alignItems:'stretch',flexShrink:0,paddingBottom:'env(safe-area-inset-bottom,0px)'},
+  tabitem:(a)=>({flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:2,border:'none',background:'transparent',color:a?C.blue:C.dim,cursor:'pointer',fontSize:10,fontWeight:600,padding:'6px 0'}),
+};
+
+function Avatar({nome='?',cognome='?',size=34}){
+  const initials=`${nome[0]||''}${cognome[0]||''}`.toUpperCase();
+  const hue=(nome.charCodeAt(0)+cognome.charCodeAt(0))*7%360;
+  return <div style={{width:size,height:size,borderRadius:'50%',background:`hsl(${hue},50%,22%)`,border:`2px solid hsl(${hue},50%,38%)`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:size*0.33,fontWeight:700,color:`hsl(${hue},60%,72%)`,flexShrink:0}}>{initials}</div>;
+}
+
+function FF({label,name,value,onChange,type='text',options,placeholder,span,rows}){
+  return(
+    <div style={{gridColumn:span?`span ${span}`:undefined}}>
+      <label style={S.label}>{label}</label>
+      {options?<select style={S.sel} name={name} value={value||''} onChange={onChange}>{options.map(o=><option key={o.v||o} value={o.v||o}>{o.l||o}</option>)}</select>
+      :type==='textarea'?<textarea style={{...S.ta,minHeight:rows?rows*22:68}} name={name} value={value||''} onChange={onChange} placeholder={placeholder}/>
+      :<input style={S.inp} type={type} name={name} value={value||''} onChange={onChange} placeholder={placeholder}/>}
+    </div>
+  );
+}
+
+function Modal({title,onClose,children,width='520px'}){
+  return(
+    <div style={{position:'fixed',inset:0,background:'#00000090',display:'flex',alignItems:'center',justifyContent:'center',zIndex:200,padding:16}}>
+      <div style={{background:C.card,border:`1px solid ${C.border2}`,borderRadius:14,padding:24,width:`min(${width},95vw)`,maxHeight:'90vh',overflowY:'auto'}}>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:18}}>
+          <h3 style={{fontSize:15,fontWeight:700,color:C.strong,margin:0}}>{title}</h3>
+          <button style={{...S.btn('ghost',true),padding:'4px 8px'}} onClick={onClose}>✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function StatCard({label,value,sub,color=C.blue}){
+  return(
+    <div style={S.kpi(color)}>
+      <div style={{position:'absolute',top:0,right:0,width:44,height:44,borderRadius:'0 11px 0 44px',background:`${color}15`}}/>
+      <div style={{fontSize:10,color:C.muted,fontWeight:600,textTransform:'uppercase',letterSpacing:.8,marginBottom:5}}>{label}</div>
+      <div style={{fontSize:22,fontWeight:800,color:C.strong,lineHeight:1}}>{value}</div>
+      {sub&&<div style={{fontSize:11,color,fontWeight:600,marginTop:3}}>{sub}</div>}
+    </div>
+  );
+}
+
+function LineChartComp({data,color=C.blue}){
+  const ref=useRef();const chartRef=useRef();
+  useEffect(()=>{
+    if(!ref.current||!data?.length)return;
+    if(chartRef.current)chartRef.current.destroy();
+    chartRef.current=new Chart(ref.current,{type:'line',data:{labels:data.map(d=>d.x),datasets:[{data:data.map(d=>d.y),borderColor:color,backgroundColor:color+'20',fill:true,tension:.4,pointBackgroundColor:color,pointRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1e293b'},ticks:{color:C.muted,font:{size:11}}},y:{grid:{color:'#1e293b'},ticks:{color:C.muted,font:{size:11}}}}}});
+    return()=>{if(chartRef.current)chartRef.current.destroy()};
+  },[data,color]);
+  if(!data?.length)return<div style={{height:120,display:'flex',alignItems:'center',justifyContent:'center',color:C.muted,fontSize:13}}>Dati insufficienti</div>;
+  return<canvas ref={ref} style={{height:130,maxHeight:130}}/>;
+}
+
+function BarChartComp({data,color=C.blue}){
+  const ref=useRef();const chartRef=useRef();
+  useEffect(()=>{
+    if(!ref.current||!data?.length)return;
+    if(chartRef.current)chartRef.current.destroy();
+    chartRef.current=new Chart(ref.current,{type:'bar',data:{labels:data.map(d=>d.x),datasets:[{data:data.map(d=>d.y),backgroundColor:color+'80',borderColor:color,borderWidth:1,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1e293b'},ticks:{color:C.muted,font:{size:11}}},y:{grid:{color:'#1e293b'},ticks:{color:C.muted,font:{size:11}}}}}});
+    return()=>{if(chartRef.current)chartRef.current.destroy()};
+  },[data,color]);
+  if(!data?.length)return<div style={{height:120,display:'flex',alignItems:'center',justifyContent:'center',color:C.muted,fontSize:13}}>Dati insufficienti</div>;
+  return<canvas ref={ref} style={{height:130,maxHeight:130}}/>;
+}
+
+// ── DASHBOARD ─────────────────────────────────────────────────────────────────
+function Dashboard({patients,bookings}){
+  const today=fmtDate();
+  const todayBookings=bookings.filter(b=>new Date(b.data).toLocaleDateString('it-IT')===today);
+  const totSedute=patients.reduce((a,p)=>a+(p.log?.length||0),0);
+  return(
+    <div>
+      <div style={{marginBottom:18}}>
+        <h1 style={{fontSize:20,fontWeight:800,color:C.strong}}>Dashboard</h1>
+        <p style={{fontSize:13,color:C.muted,marginTop:3}}>{today}</p>
+      </div>
+      <div style={{...S.grid(3),marginBottom:18}}>
+        <StatCard label="Pazienti totali" value={patients.length} color={C.blue}/>
+        <StatCard label="Sedute registrate" value={totSedute} color={C.green}/>
+        <StatCard label="Appuntamenti oggi" value={todayBookings.length} color={C.purple}/>
+      </div>
+      <div style={S.grid(2)}>
+        <div style={S.card}>
+          <div style={S.st}>Appuntamenti oggi</div>
+          {todayBookings.length===0&&<div style={{color:C.muted,fontSize:13,padding:'12px 0'}}>Nessun appuntamento</div>}
+          {todayBookings.map(b=>{
+            const p=patients.find(x=>x.id===b.patientId);
+            return(
+              <div key={b.id} style={{...S.row,border:`1px solid ${C.border2}`,borderRadius:9,marginBottom:6}}>
+                <div style={{width:6,height:36,borderRadius:3,background:C.blue,flexShrink:0}}/>
+                <div style={{flex:1}}>
+                  <div style={{fontSize:13,color:C.strong,fontWeight:600}}>{b.ora} · {p?.nome} {p?.cognome}</div>
+                  <div style={{fontSize:11,color:C.muted}}>{b.durata} min · {b.tipo}</div>
+                </div>
+                <span style={S.tag(b.stato==='Confermato'?C.green:C.yellow)}>{b.stato}</span>
+              </div>
+            );
+          })}
+        </div>
+        <div style={S.card}>
+          <div style={S.st}>Progressi peso (tutti)</div>
+          <div style={{display:'flex',flexDirection:'column',gap:10}}>
+            {patients.filter(p=>p.progressi?.length>1).map(p=>(
+              <div key={p.id}>
+                <div style={{fontSize:12,color:C.muted,marginBottom:4}}>{p.nome} {p.cognome}</div>
+                <LineChartComp data={p.progressi.map(x=>({x:x.data.slice(0,5),y:x.peso}))} color={C.blue}/>
+              </div>
+            ))}
+            {patients.filter(p=>p.progressi?.length>1).length===0&&<div style={{color:C.muted,fontSize:13}}>Aggiungi misurazioni nelle schede paziente</div>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── PATIENT LIST ──────────────────────────────────────────────────────────────
+function PatientList({patients,onSelect,onAdd,search}){
+  const filtered=useMemo(()=>{
+    const q=search.toLowerCase();
+    return patients.filter(p=>`${p.nome} ${p.cognome} ${p.id}`.toLowerCase().includes(q));
+  },[patients,search]);
+  return(
+    <div>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:16}}>
+        <div><h1 style={{fontSize:20,fontWeight:800,color:C.strong}}>Pazienti</h1><p style={{fontSize:12,color:C.muted,marginTop:2}}>{filtered.length} pazienti</p></div>
+        <button style={S.btn()} onClick={onAdd}>+ Nuovo paziente</button>
+      </div>
+      <div style={{...S.grid(4),marginBottom:16}}>
+        {[{l:'Totali',v:filtered.length,c:C.blue},{l:'Profilo A',v:filtered.filter(p=>profilo(p.test?.mwtDist,p.test?.stsRip)?.code==='A').length,c:C.red},{l:'Profilo B',v:filtered.filter(p=>profilo(p.test?.mwtDist,p.test?.stsRip)?.code==='B').length,c:C.yellow},{l:'Profilo C',v:filtered.filter(p=>profilo(p.test?.mwtDist,p.test?.stsRip)?.code==='C').length,c:C.green}].map(x=>(
+          <StatCard key={x.l} label={x.l} value={x.v} color={x.c}/>
+        ))}
+      </div>
+      <div style={{display:'flex',flexDirection:'column',gap:8}}>
+        {filtered.length===0&&<div style={{textAlign:'center',padding:40,color:C.muted}}><div style={{fontSize:28,marginBottom:8}}>🔍</div>Nessun paziente trovato</div>}
+        {filtered.map(p=>{
+          const b=bmi(p.peso,p.altezza);
+          const {l:bl,c:bc}=bmiCat(b);
+          const pr=profilo(p.test?.mwtDist,p.test?.stsRip);
+          return(
+            <div key={p.id} onClick={()=>onSelect(p.id)} style={{background:C.card,border:`1px solid ${C.border2}`,borderRadius:11,padding:'14px 18px',display:'flex',alignItems:'center',gap:14,cursor:'pointer',transition:'all .15s'}}
+              onMouseEnter={e=>e.currentTarget.style.borderColor=C.blue+'60'}
+              onMouseLeave={e=>e.currentTarget.style.borderColor=C.border2}>
+              <Avatar nome={p.nome} cognome={p.cognome} size={42}/>
+              <div style={{flex:1}}>
+                <div style={{fontSize:14,fontWeight:700,color:C.strong}}>{p.nome} {p.cognome}</div>
+                <div style={{fontSize:11,color:C.muted,marginTop:2}}>{p.id} · {p.dataValutazione}</div>
+              </div>
+              <div style={{display:'flex',gap:18,alignItems:'center'}}>
+                <div style={{textAlign:'center'}}><div style={{fontSize:16,fontWeight:800,color:C.strong}}>{b}</div><div style={{fontSize:10,color:bc,fontWeight:600}}>{bl}</div></div>
+                {pr&&<span style={S.tag(pr.c,pr.bg)}>{pr.code}</span>}
+                <div style={{textAlign:'center'}}><div style={{fontSize:14,fontWeight:700,color:C.strong}}>{p.log?.length||0}</div><div style={{fontSize:10,color:C.muted}}>sedute</div></div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── PATIENT DETAIL ────────────────────────────────────────────────────────────
+function PatientDetail({patient,exercises,onBack,onEdit,onDelete,onUpdate}){
+  const [tab,setTab]=useState('dash');
+  const [showLogModal,setShowLogModal]=useState(false);
+  const [showPesoModal,setShowPesoModal]=useState(false);
+  const [showSchedaModal,setShowSchedaModal]=useState(false);
+  const [newLog,setNewLog]=useState({data:fmtDate(),tipo:'',durata:'',rpe:'',note:''});
+  const [newPeso,setNewPeso]=useState({data:fmtDate(),peso:'',nota:''});
+
+  const p=patient;
+  const b=bmi(p.peso,p.altezza);
+  const {l:bl,c:bc}=bmiCat(b);
+  const pr=profilo(p.test?.mwtDist,p.test?.stsRip);
+  const fcMax=p.annoNascita?220-(new Date().getFullYear()-p.annoNascita):null;
+
+  const upd=(fn)=>onUpdate({...p,...fn(p)});
+
+  const addLog=()=>{
+    const entry={...newLog,id:Date.now(),durata:+newLog.durata,rpe:+newLog.rpe};
+    upd(x=>({log:[...(x.log||[]),entry]}));
+    setShowLogModal(false);setNewLog({data:fmtDate(),tipo:'',durata:'',rpe:'',note:''});
+  };
+  const addPeso=()=>{
+    const entry={...newPeso,peso:+newPeso.peso};
+    upd(x=>({progressi:[...(x.progressi||[]),entry].sort((a,b2)=>a.data.localeCompare(b2.data))}));
+    setShowPesoModal(false);setNewPeso({data:fmtDate(),peso:'',nota:''});
+  };
+
+  const tabs=[{id:'dash',l:'Dashboard'},{id:'ana',l:'Anagrafica'},{id:'test',l:'Test'},{id:'prog',l:'Programma'},{id:'schede',l:'Allenamento'},{id:'nutri',l:'Nutrizione'},{id:'log',l:`Log (${p.log?.length||0})`},{id:'stats',l:'Statistiche'}];
+
+  return(
+    <div>
+      <div style={{display:'flex',alignItems:'center',gap:12,marginBottom:18}}>
+        <button style={{...S.btn('ghost',true),display:'flex',alignItems:'center',gap:5}} onClick={onBack}>← Pazienti</button>
+        <Avatar nome={p.nome} cognome={p.cognome} size={44}/>
+        <div style={{flex:1}}>
+          <div style={{display:'flex',alignItems:'center',gap:10}}>
+            <h1 style={{fontSize:18,fontWeight:800,color:C.strong,margin:0}}>{p.nome} {p.cognome}</h1>
+            {pr&&<span style={S.tag(pr.c,pr.bg)}>Profilo {pr.code}</span>}
+          </div>
+          <div style={{fontSize:11,color:C.muted,marginTop:2}}>{p.id} · {p.dataValutazione}</div>
+        </div>
+        <button style={S.btn('ghost',true)} onClick={onEdit}>✏ Modifica</button>
+        <button style={S.btn('danger',true)} onClick={onDelete}>🗑</button>
+      </div>
+
+      <div style={{display:'flex',gap:3,marginBottom:18,background:C.sidebar,borderRadius:9,padding:3,overflowX:'auto'}}>
+        {tabs.map(t=><button key={t.id} onClick={()=>setTab(t.id)} style={{...S.btn(tab===t.id?'primary':'ghost',true),borderRadius:6,border:'none',whiteSpace:'nowrap'}}>{t.l}</button>)}
+      </div>
+
+      {tab==='dash'&&(
+        <div style={{display:'flex',flexDirection:'column',gap:14}}>
+          <div style={S.grid(4)}>
+            <StatCard label="Peso" value={`${p.peso} kg`} color={C.blue}/>
+            <StatCard label="BMI" value={b} sub={bl} color={bc}/>
+            <StatCard label="FC riposo" value={`${p.fc} bpm`} color={C.purple}/>
+            <StatCard label="PA" value={p.pa} color={C.pink}/>
+          </div>
+          <div style={S.grid(3)}>
+            <StatCard label="6MWT" value={`${p.test?.mwtDist||'—'} m`} color={C.cyan}/>
+            <StatCard label="Sit-to-Stand" value={`${p.test?.stsRip||'—'} rip`} color={C.green}/>
+            <StatCard label="Sedute" value={p.log?.length||0} color={C.orange}/>
+          </div>
+          <div style={S.grid(2)}>
+            <div style={S.card}>
+              <div style={S.st}>Info cliniche</div>
+              {[['Patologie',p.patologie],['Farmaci',p.farmaci],['Obiettivo',p.obiettivo],['Attività',p.attivita]].map(([k,v])=>(
+                <div key={k} style={{display:'flex',justifyContent:'space-between',fontSize:13,padding:'5px 0',borderBottom:`1px solid ${C.border}`}}>
+                  <span style={{color:C.muted}}>{k}</span><span style={{color:C.text,fontWeight:500}}>{v||'—'}</span>
+                </div>
+              ))}
+            </div>
+            <div style={S.card}>
+              <div style={S.st}>Target FC</div>
+              {[
+                ['Peso target (BMI 24.9)',p.altezza?`${(24.9*(p.altezza/100)**2).toFixed(1)} kg`:'—'],
+                ['Calo necessario',p.altezza&&p.peso?`${(p.peso-24.9*(p.altezza/100)**2).toFixed(1)} kg`:'—'],
+                ['FC max',fcMax?`${fcMax} bpm`:'—'],
+                ['FC target 60%',fcMax?`${Math.round(fcMax*.6)} bpm`:'—'],
+                ['FC target 75%',fcMax?`${Math.round(fcMax*.75)} bpm`:'—'],
+              ].map(([k,v])=>(
+                <div key={k} style={{display:'flex',justifyContent:'space-between',fontSize:13,padding:'5px 0',borderBottom:`1px solid ${C.border}`}}>
+                  <span style={{color:C.muted}}>{k}</span><span style={{color:C.green,fontWeight:600}}>{v}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab==='ana'&&(
+        <div style={{display:'flex',flexDirection:'column',gap:14}}>
+          {[
+            {title:'Dati anagrafici',fields:[['ID',p.id],['Cognome',p.cognome],['Nome',p.nome],['D.d.N.',p.ddn],['Sesso',p.sesso],['Anno nascita',p.annoNascita]]},
+            {title:'Parametri antropometrici',fields:[['Altezza',`${p.altezza} cm`],['Peso',`${p.peso} kg`],['BMI',`${b} — ${bl}`],['Vita',`${p.vita} cm`],['Fianchi',`${p.fianchi} cm`],['PA',p.pa],['FC',`${p.fc} bpm`]]},
+            {title:'Clinica',fields:[['Patologie',p.patologie],['Farmaci',p.farmaci],['Sintomi',p.sintomiSforzo],['Allergie',p.allergie]]},
+            {title:'Stile di vita',fields:[['Attività',p.attivita],['Obiettivo',p.obiettivo],['Preferenze',p.preferenze],['Stress',p.stressPercepito],['Sonno',p.sonno]]},
+          ].map(({title,fields})=>(
+            <div key={title} style={S.card}>
+              <div style={S.st}>{title}</div>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:'10px 20px'}}>
+                {fields.map(([k,v])=><div key={k}><div style={S.label}>{k}</div><div style={{fontSize:13,color:C.text,padding:'4px 0'}}>{v||'—'}</div></div>)}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab==='test'&&(
+        <div style={{display:'flex',flexDirection:'column',gap:14}}>
+          <div style={S.grid(2)}>
+            <div style={S.card}>
+              <div style={S.st}>6MWT</div>
+              {[['Distanza',`${p.test?.mwtDist||'—'} m`],['RPE',p.test?.mwtRpe||'—'],['Sintomi',p.test?.mwtSintomi||'—']].map(([k,v])=>(
+                <div key={k} style={{display:'flex',justifyContent:'space-between',fontSize:13,padding:'7px 0',borderBottom:`1px solid ${C.border}`}}><span style={{color:C.muted}}>{k}</span><span style={{color:C.text,fontWeight:600}}>{v}</span></div>
+              ))}
+            </div>
+            <div style={S.card}>
+              <div style={S.st}>Sit-to-Stand 30s</div>
+              {[['Ripetizioni',p.test?.stsRip||'—'],['Note',p.test?.stsNote||'—']].map(([k,v])=>(
+                <div key={k} style={{display:'flex',justifyContent:'space-between',fontSize:13,padding:'7px 0',borderBottom:`1px solid ${C.border}`}}><span style={{color:C.muted}}>{k}</span><span style={{color:C.text,fontWeight:600}}>{v}</span></div>
+              ))}
+            </div>
+          </div>
+          <div style={{...S.card,border:`1px solid ${pr?.c||C.border2}40`}}>
+            <div style={S.st}>Profilo risultante</div>
+            <div style={{display:'flex',alignItems:'center',gap:14}}>
+              {pr?<><span style={{fontSize:36,fontWeight:900,color:pr.c}}>{pr.code}</span><div><div style={{fontSize:15,fontWeight:700,color:C.strong}}>{pr.l}</div><div style={{fontSize:12,color:C.muted,marginTop:3}}>{p.test?.noteVal}</div></div></>
+              :<span style={{color:C.muted}}>Inserire risultati test per calcolare il profilo</span>}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab==='prog'&&(
+        <div style={{display:'flex',flexDirection:'column',gap:14}}>
+          <div style={S.grid(4)}>
+            <StatCard label="Data inizio" value={p.programma?.dataInizio||'—'} color={C.blue}/>
+            <StatCard label="Sedute/sett." value={p.programma?.sedute||'—'} color={C.purple}/>
+            <StatCard label="Min cardio/sett." value={`${p.programma?.minCardio||0} min`} color={C.green}/>
+            <StatCard label="Min forza/sett." value={`${p.programma?.minForza||0} min`} color={C.orange}/>
+          </div>
+          <div style={S.card}>
+            <div style={S.st}>Contenuto sedute</div>
+            {[['Cardio',p.programma?.cardio,C.cyan],['Forza',p.programma?.forza,C.green],['Note',p.programma?.note,C.yellow]].map(([k,v,c])=>(
+              <div key={k} style={{display:'flex',gap:10,marginBottom:12}}>
+                <div style={{width:3,borderRadius:3,background:c,flexShrink:0}}/>
+                <div><div style={{...S.label,color:c}}>{k}</div><div style={{fontSize:13,color:C.text,lineHeight:1.6}}>{v||'—'}</div></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab==='schede'&&(
+        <div>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14}}>
+            <div style={S.st}>Schede allenamento</div>
+            <button style={S.btn('',true)} onClick={()=>setShowSchedaModal(true)}>+ Nuova scheda</button>
+          </div>
+          {(!p.schede||p.schede.length===0)&&<div style={{...S.card,textAlign:'center',padding:36,color:C.muted}}><div style={{fontSize:28,marginBottom:8}}>📋</div>Nessuna scheda. Clicca "+ Nuova scheda" per creare.</div>}
+          {p.schede?.map((scheda,si)=>(
+            <div key={si} style={{...S.card,marginBottom:12}}>
+              <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:12}}>
+                <div>
+                  <div style={{fontSize:14,fontWeight:700,color:C.strong}}>{scheda.nome}</div>
+                  <div style={{fontSize:11,color:C.muted}}>{scheda.tipo} · {scheda.data} · {scheda.esercizi?.length||0} esercizi</div>
+                </div>
+                <button style={S.btn('danger',true)} onClick={()=>upd(x=>({schede:x.schede.filter((_,i)=>i!==si)}))}>✕ Elimina</button>
+              </div>
+              {scheda.esercizi?.map((ex,ei)=>{
+                const eInfo=exercises.find(e=>e.id===ex.eId);
+                return(
+                  <div key={ei} style={{...S.row,border:`1px solid ${C.border2}`,borderRadius:8,marginBottom:6}}>
+                    <div style={{width:26,height:26,borderRadius:6,background:C.blue+'20',display:'flex',alignItems:'center',justifyContent:'center',fontSize:11,fontWeight:700,color:C.blue}}>{ei+1}</div>
+                    <div style={{flex:1}}>
+                      <div style={{fontSize:13,color:C.strong,fontWeight:600}}>{eInfo?.nome||ex.eId}</div>
+                      <div style={{fontSize:11,color:C.muted}}>{eInfo?.muscoli}</div>
+                    </div>
+                    <div style={{display:'flex',gap:14,fontSize:12,color:C.muted}}>
+                      <span><b style={{color:C.text}}>{ex.serie}</b> serie</span>
+                      <span><b style={{color:C.text}}>{ex.reps}</b> rip</span>
+                      {ex.peso&&<span><b style={{color:C.text}}>{ex.peso}</b> kg</span>}
+                      <span>rec <b style={{color:C.text}}>{ex.rec}s</b></span>
+                    </div>
+                  </div>
+                );
+              })}
+              {scheda.note&&<div style={{marginTop:8,fontSize:12,color:C.muted,fontStyle:'italic'}}>{scheda.note}</div>}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab==='nutri'&&(
+        <div style={{display:'flex',flexDirection:'column',gap:14}}>
+          <div style={S.grid(4)}>
+            <StatCard label="Kcal/giorno" value={p.nutrizione?.kcal||'—'} color={C.orange}/>
+            <StatCard label="Proteine (g)" value={p.nutrizione?.proteine||'—'} color={C.blue}/>
+            <StatCard label="Carboidrati (g)" value={p.nutrizione?.carboidrati||'—'} color={C.yellow}/>
+            <StatCard label="Grassi (g)" value={p.nutrizione?.grassi||'—'} color={C.green}/>
+          </div>
+          <div style={S.card}><div style={S.st}>Note nutrizionali</div><p style={{fontSize:13,color:C.text,lineHeight:1.7}}>{p.nutrizione?.note||'Nessuna nota'}</p></div>
+          <div style={S.card}><div style={S.st}>Piano pasti</div><pre style={{fontSize:13,color:C.text,lineHeight:1.8,whiteSpace:'pre-wrap',fontFamily:'inherit'}}>{p.nutrizione?.pianoPasti||'Nessun piano pasti inserito'}</pre></div>
+        </div>
+      )}
+
+      {tab==='log'&&(
+        <div>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14}}>
+            <div style={S.st}>Storico sedute</div>
+            <button style={S.btn('success',true)} onClick={()=>setShowLogModal(true)}>+ Seduta</button>
+          </div>
+          {(!p.log||p.log.length===0)&&<div style={{...S.card,textAlign:'center',padding:40,color:C.muted}}><div style={{fontSize:28,marginBottom:8}}>📋</div>Nessuna seduta registrata</div>}
+          {[...(p.log||[])].reverse().map(s=>(
+            <div key={s.id} style={{background:C.card,border:`1px solid ${C.border2}`,borderRadius:9,padding:'10px 14px',display:'flex',alignItems:'center',gap:12,marginBottom:6}}>
+              <div style={{width:9,height:9,borderRadius:'50%',background:rpeC(s.rpe),flexShrink:0}}/>
+              <span style={{fontSize:12,color:C.muted,minWidth:85}}>{s.data}</span>
+              <span style={{fontSize:13,color:C.strong,flex:1,fontWeight:500}}>{s.tipo}</span>
+              <span style={{fontSize:12,color:C.muted}}>{s.durata} min</span>
+              <span style={S.tag(rpeC(s.rpe))}>{s.rpe} · {rpeL(s.rpe)}</span>
+              <span style={{fontSize:11,color:C.muted,maxWidth:160,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{s.note}</span>
+              <button style={{...S.btn('danger',true),padding:'3px 8px'}} onClick={()=>upd(x=>({log:x.log.filter(l=>l.id!==s.id)}))}>✕</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab==='stats'&&(
+        <div style={{display:'flex',flexDirection:'column',gap:14}}>
+          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:4}}>
+            <div style={S.st}>Progressi peso</div>
+            <button style={S.btn('',true)} onClick={()=>setShowPesoModal(true)}>+ Misurazione</button>
+          </div>
+          <div style={S.card}><LineChartComp data={(p.progressi||[]).map(x=>({x:x.data.slice(0,5),y:x.peso}))} color={C.blue}/></div>
+          <div style={S.grid(2)}>
+            <div style={S.card}><div style={S.st}>RPE sedute</div><BarChartComp data={(p.log||[]).slice(-10).map(s=>({x:s.data.slice(0,5),y:s.rpe}))} color={C.orange}/></div>
+            <div style={S.card}><div style={S.st}>Durata sedute (min)</div><BarChartComp data={(p.log||[]).slice(-10).map(s=>({x:s.data.slice(0,5),y:s.durata}))} color={C.green}/></div>
+          </div>
+          <div style={S.card}>
+            <div style={S.st}>Storico misurazioni</div>
+            {(p.progressi||[]).map((x,i)=>(
+              <div key={i} style={{display:'flex',justifyContent:'space-between',fontSize:13,padding:'6px 0',borderBottom:`1px solid ${C.border}`}}>
+                <span style={{color:C.muted}}>{x.data}</span>
+                <span style={{color:C.blue,fontWeight:700}}>{x.peso} kg</span>
+                <span style={{color:C.muted}}>{x.nota}</span>
+                <button style={{...S.btn('danger',true),padding:'2px 7px',fontSize:11}} onClick={()=>upd(x2=>({progressi:x2.progressi.filter((_,ii)=>ii!==i)}))}>✕</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {showLogModal&&<Modal title="Aggiungi seduta" onClose={()=>setShowLogModal(false)}>
+        <div style={{display:'flex',flexDirection:'column',gap:12}}>
+          <FF label="Data" name="data" value={newLog.data} onChange={e=>setNewLog(f=>({...f,data:e.target.value}))}/>
+          <FF label="Tipo seduta" name="tipo" value={newLog.tipo} onChange={e=>setNewLog(f=>({...f,tipo:e.target.value}))} options={['Camminata lenta','Camminata svelto','Forza base','Forza intermedia','Forza avanzata','Cardio moderato','Cardio intenso','HIIT','Mobilità/stretching']}/>
+          <FF label="Durata (min)" name="durata" type="number" value={newLog.durata} onChange={e=>setNewLog(f=>({...f,durata:e.target.value}))}/>
+          <FF label="RPE (0-10)" name="rpe" type="number" value={newLog.rpe} onChange={e=>setNewLog(f=>({...f,rpe:e.target.value}))}/>
+          <FF label="Note" name="note" type="textarea" value={newLog.note} onChange={e=>setNewLog(f=>({...f,note:e.target.value}))}/>
+        </div>
+        <div style={{display:'flex',gap:8,marginTop:16,justifyContent:'flex-end'}}>
+          <button style={S.btn('ghost')} onClick={()=>setShowLogModal(false)}>Annulla</button>
+          <button style={S.btn()} onClick={addLog}>Salva</button>
+        </div>
+      </Modal>}
+
+      {showPesoModal&&<Modal title="Aggiungi misurazione peso" onClose={()=>setShowPesoModal(false)}>
+        <div style={{display:'flex',flexDirection:'column',gap:12}}>
+          <FF label="Data" name="data" value={newPeso.data} onChange={e=>setNewPeso(f=>({...f,data:e.target.value}))}/>
+          <FF label="Peso (kg)" name="peso" type="number" value={newPeso.peso} onChange={e=>setNewPeso(f=>({...f,peso:e.target.value}))}/>
+          <FF label="Nota" name="nota" value={newPeso.nota} onChange={e=>setNewPeso(f=>({...f,nota:e.target.value}))}/>
+        </div>
+        <div style={{display:'flex',gap:8,marginTop:16,justifyContent:'flex-end'}}>
+          <button style={S.btn('ghost')} onClick={()=>setShowPesoModal(false)}>Annulla</button>
+          <button style={S.btn()} onClick={addPeso}>Salva</button>
+        </div>
+      </Modal>}
+
+      {showSchedaModal&&<SchedaModal exercises={exercises} onSave={(s)=>{upd(x=>({schede:[...(x.schede||[]),s]}));setShowSchedaModal(false)}} onClose={()=>setShowSchedaModal(false)}/>}
+    </div>
+  );
+}
+
+function SchedaModal({exercises,onSave,onClose}){
+  const [form,setForm]=useState({nome:'',tipo:'Forza',data:fmtDate(),esercizi:[],note:''});
+  const [addEx,setAddEx]=useState({eId:'',serie:3,reps:12,peso:'',rec:60});
+  const upd=e=>setForm(f=>({...f,[e.target.name]:e.target.value}));
+  return(
+    <Modal title="Nuova scheda allenamento" onClose={onClose} width="660px">
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:12,marginBottom:16}}>
+        <FF label="Nome scheda" name="nome" value={form.nome} onChange={upd}/>
+        <FF label="Tipo" name="tipo" value={form.tipo} onChange={upd} options={['Forza','Cardio','Funzionale','Mobilità','Full Body','Upper','Lower','HIIT']}/>
+        <FF label="Data" name="data" value={form.data} onChange={upd}/>
+      </div>
+      <div style={{...S.card,marginBottom:14}}>
+        <div style={S.st}>Aggiungi esercizio</div>
+        <div style={{display:'grid',gridTemplateColumns:'2fr 1fr 1fr 1fr 1fr',gap:8,alignItems:'end'}}>
+          <FF label="Esercizio" name="eId" value={addEx.eId} onChange={e=>setAddEx(f=>({...f,eId:e.target.value}))} options={[{v:'',l:'-- Scegli --'},...exercises.map(e=>({v:e.id,l:`${e.nome} (${e.cat})`}))]}/>
+          <FF label="Serie" name="serie" type="number" value={addEx.serie} onChange={e=>setAddEx(f=>({...f,serie:+e.target.value}))}/>
+          <FF label="Rip." name="reps" type="number" value={addEx.reps} onChange={e=>setAddEx(f=>({...f,reps:+e.target.value}))}/>
+          <FF label="Peso kg" name="peso" value={addEx.peso} onChange={e=>setAddEx(f=>({...f,peso:e.target.value}))}/>
+          <FF label="Rec. (s)" name="rec" type="number" value={addEx.rec} onChange={e=>setAddEx(f=>({...f,rec:+e.target.value}))}/>
+        </div>
+        <button style={{...S.btn('success',true),marginTop:8}} onClick={()=>{if(addEx.eId){setForm(f=>({...f,esercizi:[...f.esercizi,{...addEx}]}));setAddEx({eId:'',serie:3,reps:12,peso:'',rec:60})}}}>+ Aggiungi</button>
+      </div>
+      {form.esercizi.length>0&&(
+        <div style={{marginBottom:14}}>
+          <div style={S.st}>Esercizi ({form.esercizi.length})</div>
+          {form.esercizi.map((ex,i)=>{
+            const info=exercises.find(e=>e.id===ex.eId);
+            return(
+              <div key={i} style={{...S.row,border:`1px solid ${C.border2}`,borderRadius:8,marginBottom:5}}>
+                <span style={{fontSize:12,color:C.blue,fontWeight:700,minWidth:20}}>{i+1}</span>
+                <span style={{flex:1,fontSize:13,color:C.strong}}>{info?.nome}</span>
+                <span style={{fontSize:12,color:C.muted}}>{ex.serie}×{ex.reps}{ex.peso?` @ ${ex.peso}kg`:''} · rec {ex.rec}s</span>
+                <button style={{...S.btn('danger',true),padding:'2px 7px'}} onClick={()=>setForm(f=>({...f,esercizi:f.esercizi.filter((_,ii)=>ii!==i)}))}>✕</button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <FF label="Note scheda" name="note" type="textarea" value={form.note} onChange={upd}/>
+      <div style={{display:'flex',gap:8,marginTop:16,justifyContent:'flex-end'}}>
+        <button style={S.btn('ghost')} onClick={onClose}>Annulla</button>
+        <button style={S.btn()} onClick={()=>form.nome&&onSave(form)}>Salva scheda</button>
+      </div>
+    </Modal>
+  );
+}
+
+// ── CALENDARIO ────────────────────────────────────────────────────────────────
+function CalendarView({patients,bookings,setBookings}){
+  const [weekOffset,setWeekOffset]=useState(0);
+  const [showModal,setShowModal]=useState(false);
+  const [newB,setNewB]=useState({patientId:'',data:'',ora:'09:00',durata:60,tipo:'PT',note:'',stato:'Confermato'});
+
+  const getWeekDays=()=>{
+    const d=new Date();d.setDate(d.getDate()-d.getDay()+1+weekOffset*7);
+    return Array.from({length:7},(_,i)=>{const x=new Date(d);x.setDate(d.getDate()+i);return x});
+  };
+  const days=getWeekDays();
+  const hours=['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00'];
+
+  const saveBooking=()=>{
+    setBookings(prev=>[...prev,{...newB,id:'B'+Date.now()}]);
+    setShowModal(false);
+    setNewB({patientId:'',data:'',ora:'09:00',durata:60,tipo:'PT',note:'',stato:'Confermato'});
+  };
+
+  return(
+    <div>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:16}}>
+        <div style={{display:'flex',alignItems:'center',gap:10}}>
+          <button style={S.btn('ghost',true)} onClick={()=>setWeekOffset(w=>w-1)}>‹</button>
+          <span style={{fontSize:14,fontWeight:700,color:C.strong}}>
+            {days[0].toLocaleDateString('it-IT',{day:'2-digit',month:'short'})} — {days[6].toLocaleDateString('it-IT',{day:'2-digit',month:'short',year:'numeric'})}
+          </span>
+          <button style={S.btn('ghost',true)} onClick={()=>setWeekOffset(w=>w+1)}>›</button>
+          <button style={{...S.btn('ghost',true),fontSize:11}} onClick={()=>setWeekOffset(0)}>Oggi</button>
+        </div>
+        <button style={S.btn()} onClick={()=>setShowModal(true)}>+ Prenota</button>
+      </div>
+      <div style={{background:C.card,border:`1px solid ${C.border2}`,borderRadius:12,overflow:'hidden'}}>
+        <div style={{display:'grid',gridTemplateColumns:'60px repeat(7,1fr)',borderBottom:`1px solid ${C.border2}`}}>
+          <div/>
+          {days.map((d,i)=>{
+            const isToday=d.toDateString()===new Date().toDateString();
+            return(
+              <div key={i} style={{padding:'10px 4px',textAlign:'center',borderLeft:`1px solid ${C.border}`}}>
+                <div style={{fontSize:11,color:C.muted,fontWeight:600}}>{DAYS[i]}</div>
+                <div style={{fontSize:16,fontWeight:800,color:isToday?C.blue:C.strong,marginTop:2}}>{d.getDate()}</div>
+                <div style={{fontSize:10,color:C.muted}}>{MONTHS[d.getMonth()]}</div>
+              </div>
+            );
+          })}
+        </div>
+        <div style={{overflowY:'auto',maxHeight:'calc(100vh - 260px)'}}>
+          {hours.map(h=>(
+            <div key={h} style={{display:'grid',gridTemplateColumns:'60px repeat(7,1fr)',borderBottom:`1px solid ${C.border}`,minHeight:50}}>
+              <div style={{padding:'4px 8px',fontSize:11,color:C.muted,borderRight:`1px solid ${C.border2}`,display:'flex',alignItems:'center'}}>{h}</div>
+              {days.map((d,di)=>{
+                const dateStr=d.toISOString().slice(0,10);
+                const slot=bookings.filter(b=>b.data===dateStr&&b.ora===h);
+                return(
+                  <div key={di} style={{borderLeft:`1px solid ${C.border}`,padding:3}}>
+                    {slot.map(b=>{
+                      const pat=patients.find(x=>x.id===b.patientId);
+                      return(
+                        <div key={b.id} style={{background:C.blue+'25',border:`1px solid ${C.blue}50`,borderRadius:5,padding:'3px 6px',cursor:'pointer'}}
+                          onClick={()=>{if(window.confirm(`Eliminare prenotazione di ${pat?.nome}?`))setBookings(prev=>prev.filter(x=>x.id!==b.id))}}>
+                          <div style={{fontSize:11,fontWeight:700,color:C.blue,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{pat?.nome} {pat?.cognome?.slice(0,1)}.</div>
+                          <div style={{fontSize:10,color:C.muted}}>{b.durata}' · {b.tipo}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+      {showModal&&(
+        <Modal title="Nuova prenotazione" onClose={()=>setShowModal(false)}>
+          <div style={{display:'flex',flexDirection:'column',gap:12}}>
+            <FF label="Paziente" name="patientId" value={newB.patientId} onChange={e=>setNewB(f=>({...f,patientId:e.target.value}))} options={[{v:'',l:'-- Seleziona paziente --'},...patients.map(p=>({v:p.id,l:`${p.nome} ${p.cognome}`}))]}/>
+            <div style={S.grid(2)}>
+              <FF label="Data" name="data" type="date" value={newB.data} onChange={e=>setNewB(f=>({...f,data:e.target.value}))}/>
+              <FF label="Ora" name="ora" value={newB.ora} onChange={e=>setNewB(f=>({...f,ora:e.target.value}))} options={['07:00','08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00']}/>
+              <FF label="Durata (min)" name="durata" type="number" value={newB.durata} onChange={e=>setNewB(f=>({...f,durata:+e.target.value}))}/>
+              <FF label="Tipo" name="tipo" value={newB.tipo} onChange={e=>setNewB(f=>({...f,tipo:e.target.value}))} options={['PT','Valutazione','Follow-up','Corpo libero','Pesi']}/>
+            </div>
+            <FF label="Note" name="note" type="textarea" value={newB.note} onChange={e=>setNewB(f=>({...f,note:e.target.value}))}/>
+          </div>
+          <div style={{display:'flex',gap:8,marginTop:16,justifyContent:'flex-end'}}>
+            <button style={S.btn('ghost')} onClick={()=>setShowModal(false)}>Annulla</button>
+            <button style={S.btn()} onClick={saveBooking}>Prenota</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ── ESERCIZI ──────────────────────────────────────────────────────────────────
+function ExercisesPage({exercises,setExercises}){
+  const [showModal,setShowModal]=useState(false);
+  const [editing,setEditing]=useState(null);
+  const [form,setForm]=useState({nome:'',cat:'Forza',muscoli:'',desc:''});
+  const [filter,setFilter]=useState('Tutti');
+  const upd=e=>setForm(f=>({...f,[e.target.name]:e.target.value}));
+  const cats=['Tutti',...new Set(exercises.map(e=>e.cat))];
+  const filtered=filter==='Tutti'?exercises:exercises.filter(e=>e.cat===filter);
+  const openAdd=()=>{setForm({nome:'',cat:'Forza',muscoli:'',desc:''});setEditing(null);setShowModal(true)};
+  const openEdit=(ex)=>{setForm({...ex});setEditing(ex.id);setShowModal(true)};
+  const save=()=>{
+    if(editing)setExercises(es=>es.map(e=>e.id===editing?{...form,id:editing}:e));
+    else setExercises(es=>[...es,{...form,id:'E'+Date.now()}]);
+    setShowModal(false);
+  };
+  const catColors={Forza:C.blue,Cardio:C.green,Core:C.orange,Mobilità:C.teal,Funzionale:C.purple};
+  return(
+    <div>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:16}}>
+        <h1 style={{fontSize:20,fontWeight:800,color:C.strong}}>Libreria Esercizi</h1>
+        <button style={S.btn()} onClick={openAdd}>+ Nuovo esercizio</button>
+      </div>
+      <div style={{display:'flex',gap:6,marginBottom:14}}>
+        {cats.map(c=><button key={c} style={S.btn(filter===c?'primary':'ghost',true)} onClick={()=>setFilter(c)}>{c}</button>)}
+      </div>
+      <div style={S.grid(3)}>
+        {filtered.map(ex=>(
+          <div key={ex.id} style={{...S.card,border:`1px solid ${catColors[ex.cat]||C.border2}30`}}>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:8}}>
+              <div><div style={{fontSize:13,fontWeight:700,color:C.strong,marginBottom:4}}>{ex.nome}</div><span style={S.tag(catColors[ex.cat]||C.muted)}>{ex.cat}</span></div>
+              <div style={{display:'flex',gap:4}}>
+                <button style={{...S.btn('ghost',true),padding:'3px 7px'}} onClick={()=>openEdit(ex)}>✏</button>
+                <button style={{...S.btn('danger',true),padding:'3px 7px'}} onClick={()=>setExercises(es=>es.filter(e=>e.id!==ex.id))}>✕</button>
+              </div>
+            </div>
+            <div style={{fontSize:11,color:C.muted,marginBottom:4}}><b style={{color:C.cyan}}>Muscoli:</b> {ex.muscoli}</div>
+            <div style={{fontSize:12,color:C.dim,lineHeight:1.5}}>{ex.desc}</div>
+          </div>
+        ))}
+      </div>
+      {showModal&&(
+        <Modal title={editing?'Modifica esercizio':'Nuovo esercizio'} onClose={()=>setShowModal(false)}>
+          <div style={{display:'flex',flexDirection:'column',gap:12}}>
+            <FF label="Nome" name="nome" value={form.nome} onChange={upd}/>
+            <div style={S.grid(2)}>
+              <FF label="Categoria" name="cat" value={form.cat} onChange={upd} options={['Forza','Cardio','Core','Mobilità','Funzionale']}/>
+              <FF label="Muscoli" name="muscoli" value={form.muscoli} onChange={upd}/>
+            </div>
+            <FF label="Descrizione / note tecniche" name="desc" type="textarea" value={form.desc} onChange={upd}/>
+          </div>
+          <div style={{display:'flex',gap:8,marginTop:16,justifyContent:'flex-end'}}>
+            <button style={S.btn('ghost')} onClick={()=>setShowModal(false)}>Annulla</button>
+            <button style={S.btn()} onClick={save}>Salva</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ── FORM PAZIENTE ─────────────────────────────────────────────────────────────
+function PatientForm({initial,onSave,onCancel,isNew}){
+  const [form,setForm]=useState(initial);
+  const b=bmi(form.peso,form.altezza);
+  const pr=profilo(form.test?.mwtDist,form.test?.stsRip);
+  const upd=e=>setForm(f=>({...f,[e.target.name]:e.target.value}));
+  const updT=e=>setForm(f=>({...f,test:{...f.test,[e.target.name]:e.target.value}}));
+  const updP=e=>setForm(f=>({...f,programma:{...f.programma,[e.target.name]:e.target.value}}));
+  const updN=e=>setForm(f=>({...f,nutrizione:{...f.nutrizione,[e.target.name]:e.target.value}}));
+  return(
+    <div>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:18}}>
+        <h1 style={{fontSize:18,fontWeight:800,color:C.strong}}>{isNew?'Nuovo paziente':`Modifica — ${form.nome} ${form.cognome}`}</h1>
+        <div style={{display:'flex',gap:8}}>
+          <button style={S.btn('ghost')} onClick={onCancel}>Annulla</button>
+          <button style={S.btn()} onClick={()=>onSave(form)}>✓ Salva</button>
+        </div>
+      </div>
+      <div style={{display:'flex',flexDirection:'column',gap:14}}>
+        <div style={S.card}>
+          <div style={S.st}>Dati anagrafici</div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:12}}>
+            <FF label="Cognome *" name="cognome" value={form.cognome} onChange={upd}/>
+            <FF label="Nome *" name="nome" value={form.nome} onChange={upd}/>
+            <FF label="Data nascita" name="ddn" value={form.ddn} onChange={upd} placeholder="GG/MM/AAAA"/>
+            <FF label="Anno nascita" name="annoNascita" type="number" value={form.annoNascita} onChange={upd}/>
+            <FF label="Sesso" name="sesso" value={form.sesso} onChange={upd} options={[{v:'F',l:'F — Femmina'},{v:'M',l:'M — Maschio'}]}/>
+            <FF label="Data valutazione" name="dataValutazione" value={form.dataValutazione} onChange={upd} placeholder="GG/MM/AAAA"/>
+          </div>
+        </div>
+        <div style={S.card}>
+          <div style={S.st}>Parametri antropometrici</div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:12}}>
+            <FF label="Altezza (cm)" name="altezza" type="number" value={form.altezza} onChange={upd}/>
+            <FF label="Peso (kg)" name="peso" type="number" value={form.peso} onChange={upd}/>
+            <div><label style={S.label}>BMI (auto)</label><div style={{padding:'8px 11px',background:C.bg,borderRadius:7,border:`1px solid ${C.border2}`,fontSize:13}}>{b?<span style={{color:bmiCat(b).c,fontWeight:700}}>{b} — {bmiCat(b).l}</span>:<span style={{color:C.muted}}>—</span>}</div></div>
+            <FF label="Vita (cm)" name="vita" type="number" value={form.vita} onChange={upd}/>
+            <FF label="Fianchi (cm)" name="fianchi" type="number" value={form.fianchi} onChange={upd}/>
+            <FF label="PA riposo" name="pa" value={form.pa} onChange={upd}/>
+            <FF label="FC riposo (bpm)" name="fc" type="number" value={form.fc} onChange={upd}/>
+          </div>
+        </div>
+        <div style={S.card}>
+          <div style={S.st}>Clinica</div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(2,1fr)',gap:12}}>
+            <FF label="Patologie" name="patologie" type="textarea" value={form.patologie} onChange={upd}/>
+            <FF label="Farmaci" name="farmaci" type="textarea" value={form.farmaci} onChange={upd}/>
+            <FF label="Sintomi da sforzo" name="sintomiSforzo" value={form.sintomiSforzo} onChange={upd} options={['NO','SI']}/>
+            <FF label="Allergie" name="allergie" value={form.allergie} onChange={upd}/>
+          </div>
+        </div>
+        <div style={S.card}>
+          <div style={S.st}>Stile di vita</div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:12}}>
+            <FF label="Attività attuale" name="attivita" value={form.attivita} onChange={upd} options={['Sedentaria','Poco attiva','Moderatamente attiva','Attiva']}/>
+            <FF label="Obiettivo" name="obiettivo" value={form.obiettivo} onChange={upd}/>
+            <FF label="Stress" name="stressPercepito" value={form.stressPercepito} onChange={upd} options={['Basso','Medio','Alto']}/>
+            <FF label="Preferenze/limiti" name="preferenze" value={form.preferenze} onChange={upd} span={2}/>
+            <FF label="Sonno (ore)" name="sonno" type="number" value={form.sonno} onChange={upd}/>
+          </div>
+        </div>
+        <div style={S.card}>
+          <div style={S.st}>Test funzionali</div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:12}}>
+            <FF label="6MWT (m)" name="mwtDist" type="number" value={form.test?.mwtDist} onChange={updT}/>
+            <FF label="6MWT RPE" name="mwtRpe" type="number" value={form.test?.mwtRpe} onChange={updT}/>
+            <FF label="6MWT Sintomi" name="mwtSintomi" value={form.test?.mwtSintomi} onChange={updT}/>
+            <FF label="STS 30s (rip)" name="stsRip" type="number" value={form.test?.stsRip} onChange={updT}/>
+            <FF label="STS Note" name="stsNote" value={form.test?.stsNote} onChange={updT}/>
+            <div><label style={S.label}>Profilo (auto)</label><div style={{padding:'8px 11px',background:C.bg,borderRadius:7,border:`1px solid ${pr?.c||C.border2}40`,fontSize:13}}>{pr?<span style={{color:pr.c,fontWeight:700}}>{pr.l}</span>:<span style={{color:C.muted}}>Inserire 6MWT + STS</span>}</div></div>
+            <FF label="Note valutazione" name="noteVal" type="textarea" value={form.test?.noteVal} onChange={updT} span={3}/>
+          </div>
+        </div>
+        <div style={S.card}>
+          <div style={S.st}>Programma</div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:12}}>
+            <FF label="Data inizio" name="dataInizio" value={form.programma?.dataInizio} onChange={updP}/>
+            <FF label="Sedute/sett." name="sedute" type="number" value={form.programma?.sedute} onChange={updP}/>
+            <div/>
+            <FF label="Min cardio/sett." name="minCardio" type="number" value={form.programma?.minCardio} onChange={updP}/>
+            <FF label="Min forza/sett." name="minForza" type="number" value={form.programma?.minForza} onChange={updP}/>
+            <div/>
+            <FF label="Desc. cardio" name="cardio" type="textarea" value={form.programma?.cardio} onChange={updP} span={3}/>
+            <FF label="Desc. forza" name="forza" type="textarea" value={form.programma?.forza} onChange={updP} span={3}/>
+            <FF label="Note" name="note" type="textarea" value={form.programma?.note} onChange={updP} span={3}/>
+          </div>
+        </div>
+        <div style={S.card}>
+          <div style={S.st}>Nutrizione</div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:12}}>
+            <FF label="Kcal/giorno" name="kcal" type="number" value={form.nutrizione?.kcal} onChange={updN}/>
+            <FF label="Proteine (g)" name="proteine" type="number" value={form.nutrizione?.proteine} onChange={updN}/>
+            <FF label="Carboidrati (g)" name="carboidrati" type="number" value={form.nutrizione?.carboidrati} onChange={updN}/>
+            <FF label="Grassi (g)" name="grassi" type="number" value={form.nutrizione?.grassi} onChange={updN}/>
+            <FF label="Note nutrizionali" name="note" type="textarea" value={form.nutrizione?.note} onChange={updN} span={4}/>
+            <FF label="Piano pasti" name="pianoPasti" type="textarea" value={form.nutrizione?.pianoPasti} onChange={updN} span={4} rows={5}/>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── MAIN APP ──────────────────────────────────────────────────────────────────
+function App(){
+  const stored=load();
+  const [patients,setPatients]=useState(stored?.patients||INIT_PATIENTS);
+  const [bookings,setBookings]=useState(stored?.bookings||INIT_BOOKINGS);
+  const [exercises,setExercises]=useState(stored?.exercises||INIT_EXERCISES);
+  const [page,setPage]=useState('dash');
+  const [selectedId,setSelectedId]=useState(null);
+  const [editingPatient,setEditingPatient]=useState(null);
+  const [isNew,setIsNew]=useState(false);
+  const [search,setSearch]=useState('');
+  const [saveMsg,setSaveMsg]=useState('');
+  const [showParametri,setShowParametri]=useState(false);
+  const [isLight,setIsLight]=useState(stored?.isLight||false);
+
+  // Applica tema al documento
+  useEffect(()=>{
+    if(isLight) document.documentElement.classList.add('light');
+    else document.documentElement.classList.remove('light');
+  },[isLight]);
+
+  useEffect(()=>{
+    save({patients,bookings,exercises,isLight});
+    setSaveMsg('✓ Salvato');
+    const t=setTimeout(()=>setSaveMsg(''),1500);
+    return()=>clearTimeout(t);
+  },[patients,bookings,exercises,isLight]);
+
+  const selected=patients.find(p=>p.id===selectedId);
+  const emptyP=()=>({id:'',cognome:'',nome:'',ddn:'',altezza:'',peso:'',vita:'',fianchi:'',pa:'',fc:'',sesso:'F',annoNascita:'',patologie:'',farmaci:'',sintomiSforzo:'NO',allergie:'',attivita:'Sedentaria',obiettivo:'',preferenze:'',stressPercepito:'Medio',sonno:'',dataValutazione:fmtDate(),test:{mwtDist:'',mwtRpe:'',mwtSintomi:'',stsRip:'',stsNote:'',noteVal:''},programma:{dataInizio:'',sedute:'',minCardio:'',minForza:'',cardio:'',forza:'',note:''},nutrizione:{kcal:'',proteine:'',carboidrati:'',grassi:'',note:'',pianoPasti:''},progressi:[],schede:[],log:[],createdAt:fmtDate()});
+
+  const handleSave=(form)=>{
+    if(!form.cognome||!form.nome)return alert('Cognome e nome obbligatori');
+    if(isNew){
+      const id=nextPid(patients);
+      const p={...form,id,progressi:form.progressi||[],schede:form.schede||[],log:form.log||[]};
+      if(p.peso)p.progressi=[{data:p.dataValutazione||fmtDate(),peso:+p.peso,nota:'Primo accesso'}];
+      setPatients(ps=>[...ps,p]);setPage('patients');
+    }else{
+      setPatients(ps=>ps.map(p=>p.id===form.id?form:p));setSelectedId(form.id);setPage('detail');
+    }
+  };
+
+  const navItems=[
+    {id:'dash',icon:'⊞',l:'Dashboard'},
+    {id:'patients',icon:'👥',l:'Pazienti'},
+    {id:'calendar',icon:'📅',l:'Calendario'},
+    {id:'exercises',icon:'🏋',l:'Esercizi'},
+  ];
+
+  // Track screen size for responsive layout
+  const [mobile,setMobile]=useState(isMobile());
+  useEffect(()=>{
+    const fn=()=>setMobile(isMobile());
+    window.addEventListener('resize',fn);
+    return()=>window.removeEventListener('resize',fn);
+  },[]);
+
+  const isPatientPage=page==='detail'||page==='form';
+  const activeNav=(id)=>page===id||(isPatientPage&&id==='patients');
+
+  // Parametri modal (mobile) or panel (desktop)
+  const ParametriPanel=()=>(
+    <div style={{padding:'14px 16px 16px',background:C.sidebar,borderTop:`1px solid ${C.border}`}}>
+      <div style={{fontSize:10,color:C.muted,fontWeight:700,textTransform:'uppercase',letterSpacing:1,marginBottom:10}}>Tema</div>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10}}>
+        <span style={{fontSize:13,color:C.dim}}>🌙 Scuro</span>
+        <div onClick={()=>setIsLight(v=>!v)} style={{width:48,height:28,borderRadius:14,background:isLight?C.blue:'#334155',cursor:'pointer',position:'relative',transition:'background .25s',flexShrink:0}}>
+          <div style={{position:'absolute',top:4,left:isLight?24:4,width:20,height:20,borderRadius:'50%',background:'#fff',transition:'left .25s',boxShadow:'0 1px 4px #0004'}}/>
+        </div>
+        <span style={{fontSize:13,color:C.dim}}>☀️ Chiaro</span>
+      </div>
+    </div>
+  );
+
+  if(mobile){
+    // ── MOBILE LAYOUT ─────────────────────────────────────────────────────────
+    return(
+      <div style={{...S.app,flexDirection:'column'}}>
+        {/* Top bar */}
+        <div style={{background:C.sidebar,borderBottom:`1px solid ${C.border}`,padding:'10px 14px',display:'flex',alignItems:'center',gap:10,flexShrink:0}}>
+          {isPatientPage?(
+            <button style={{...S.btn('ghost',true),padding:'6px 10px',fontSize:13}} onClick={()=>{setPage('patients');setSelectedId(null);}}>← Indietro</button>
+          ):(
+            <div style={{fontSize:15,fontWeight:800,color:C.blue}}>⚕ FitManager</div>
+          )}
+          <div style={{position:'relative',flex:1}}>
+            <span style={{position:'absolute',left:9,top:'50%',transform:'translateY(-50%)',color:C.dim,fontSize:12,pointerEvents:'none'}}>🔍</span>
+            <input style={{...S.inp,paddingLeft:30,fontSize:14,height:36}} placeholder="Cerca..." value={search} onChange={e=>setSearch(e.target.value)}/>
+          </div>
+          {saveMsg&&<span style={{fontSize:11,color:C.green,fontWeight:700,flexShrink:0}}>✓</span>}
+          <button style={{...S.btn('ghost',true),padding:'6px 9px',fontSize:15,flexShrink:0}} onClick={()=>setShowParametri(v=>!v)}>⚙</button>
+        </div>
+
+        {/* Parametri modal overlay */}
+        {showParametri&&(
+          <div style={{position:'fixed',inset:0,zIndex:300,display:'flex',flexDirection:'column',justifyContent:'flex-end'}}>
+            <div style={{flex:1}} onClick={()=>setShowParametri(false)}/>
+            <div style={{background:C.card,borderRadius:'20px 20px 0 0',border:`1px solid ${C.border2}`,overflow:'hidden'}}>
+              <div style={{padding:'12px 16px',borderBottom:`1px solid ${C.border}`,display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                <span style={{fontWeight:700,fontSize:15,color:C.strong}}>Parametri</span>
+                <button style={S.btn('ghost',true)} onClick={()=>setShowParametri(false)}>✕</button>
+              </div>
+              <ParametriPanel/>
+              <div style={{height:'env(safe-area-inset-bottom,16px)'}}/>
+            </div>
+          </div>
+        )}
+
+        {/* Main content */}
+        <div style={{flex:1,overflowY:'auto',overflowX:'hidden',WebkitOverflowScrolling:'touch',padding:'12px 12px 4px'}}>
+          {page==='dash'&&<Dashboard patients={patients} bookings={bookings}/>}
+          {page==='patients'&&<PatientList patients={patients} onSelect={id=>{setSelectedId(id);setPage('detail')}} onAdd={()=>{setEditingPatient(emptyP());setIsNew(true);setPage('form')}} search={search}/>}
+          {page==='detail'&&selected&&<PatientDetail patient={selected} exercises={exercises} onBack={()=>{setPage('patients');setSelectedId(null)}} onEdit={()=>{setEditingPatient({...selected});setIsNew(false);setPage('form')}} onDelete={()=>{if(window.confirm(`Eliminare ${selected.nome}?`)){setPatients(ps=>ps.filter(p=>p.id!==selectedId));setPage('patients')}}} onUpdate={p=>setPatients(ps=>ps.map(x=>x.id===p.id?p:x))}/>}
+          {page==='form'&&editingPatient&&<PatientForm initial={editingPatient} onSave={handleSave} onCancel={()=>setPage(isNew?'patients':'detail')} isNew={isNew}/>}
+          {page==='calendar'&&<CalendarView patients={patients} bookings={bookings} setBookings={setBookings}/>}
+          {page==='exercises'&&<ExercisesPage exercises={exercises} setExercises={setExercises}/>}
+        </div>
+
+        {/* Bottom tab bar */}
+        <div style={S.tabbar}>
+          {navItems.map(n=>(
+            <button key={n.id} style={S.tabitem(activeNav(n.id))} onClick={()=>{setPage(n.id);setSelectedId(null);}}>
+              <span style={{fontSize:20,lineHeight:1}}>{n.icon}</span>
+              <span>{n.l}</span>
+              {activeNav(n.id)&&<div style={{width:4,height:4,borderRadius:'50%',background:C.blue,marginTop:1}}/>}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // ── DESKTOP LAYOUT ───────────────────────────────────────────────────────────
+  return(
+    <div style={{...S.app,flexDirection:'row'}}>
+      <div style={S.sb}>
+        <div style={S.sbh}>
+          <div style={S.logo}>⚕ FitManager</div>
+          <div style={S.logosub}>Gestione pazienti</div>
+        </div>
+        <div style={S.nav}>
+          <div style={S.navlbl}>Menu</div>
+          {navItems.map(n=>(
+            <button key={n.id} style={S.navi(activeNav(n.id))} onClick={()=>{setPage(n.id);setSelectedId(null);}}>
+              <span style={{fontSize:14}}>{n.icon}</span><span>{n.l}</span>
+            </button>
+          ))}
+          <div style={S.navlbl}>Recenti</div>
+          {patients.slice(-5).reverse().map(p=>(
+            <button key={p.id} style={{...S.navi(selectedId===p.id&&page==='detail'),gap:7}} onClick={()=>{setSelectedId(p.id);setPage('detail');}}>
+              <Avatar nome={p.nome} cognome={p.cognome} size={22}/>
+              <span style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',fontSize:12}}>{p.nome} {p.cognome}</span>
+            </button>
+          ))}
+        </div>
+        <div style={{borderTop:`1px solid ${C.border2}`,flexShrink:0}}>
+          <button onClick={()=>setShowParametri(p=>!p)} style={{display:'flex',alignItems:'center',gap:9,width:'100%',padding:'12px 16px',background:'transparent',border:'none',cursor:'pointer',color:showParametri?C.blue:C.dim,fontSize:13,fontWeight:600,transition:'all .15s'}}>
+            <span style={{fontSize:14}}>⚙</span><span>Parametri</span>
+            <span style={{marginLeft:'auto',fontSize:10,color:C.muted}}>{showParametri?'▲':'▼'}</span>
+          </button>
+          {showParametri&&<ParametriPanel/>}
+          <div style={{padding:'6px 16px 10px',fontSize:10,color:C.muted}}>FitManager · {fmtDate()}</div>
+        </div>
+      </div>
+
+      <div style={S.main}>
+        <div style={S.topbar}>
+          <div style={{position:'relative',flex:1,maxWidth:340}}>
+            <span style={{position:'absolute',left:10,top:'50%',transform:'translateY(-50%)',color:C.dim,fontSize:13}}>🔍</span>
+            <input style={{...S.inp,paddingLeft:32}} placeholder="Cerca paziente..." value={search} onChange={e=>setSearch(e.target.value)}/>
+          </div>
+          {saveMsg&&<span style={{fontSize:12,color:C.green,fontWeight:600}}>{saveMsg}</span>}
+          <div style={{fontSize:12,color:C.muted,marginLeft:'auto'}}>{patients.length} pazienti</div>
+        </div>
+        <div style={S.content}>
+          {page==='dash'&&<Dashboard patients={patients} bookings={bookings}/>}
+          {page==='patients'&&<PatientList patients={patients} onSelect={id=>{setSelectedId(id);setPage('detail')}} onAdd={()=>{setEditingPatient(emptyP());setIsNew(true);setPage('form')}} search={search}/>}
+          {page==='detail'&&selected&&<PatientDetail patient={selected} exercises={exercises} onBack={()=>{setPage('patients');setSelectedId(null)}} onEdit={()=>{setEditingPatient({...selected});setIsNew(false);setPage('form')}} onDelete={()=>{if(window.confirm(`Eliminare ${selected.nome}?`)){setPatients(ps=>ps.filter(p=>p.id!==selectedId));setPage('patients')}}} onUpdate={p=>setPatients(ps=>ps.map(x=>x.id===p.id?p:x))}/>}
+          {page==='form'&&editingPatient&&<PatientForm initial={editingPatient} onSave={handleSave} onCancel={()=>setPage(isNew?'patients':'detail')} isNew={isNew}/>}
+          {page==='calendar'&&<CalendarView patients={patients} bookings={bookings} setBookings={setBookings}/>}
+          {page==='exercises'&&<ExercisesPage exercises={exercises} setExercises={setExercises}/>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
